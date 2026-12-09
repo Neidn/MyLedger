@@ -46,6 +46,20 @@
 
 잘못 만든 계좌 삭제. `deletable`(초기 잔액 외 거래·보충 연결 없음)일 때만 허용하며, 해당 개시 거래와 개시 lot도 함께 삭제한다. 거래가 있으면 409 — 대신 보관한다. 응답: `{ "deletedId": "uuid" }`.
 
+### `GET /api/accounts/{id}/history?month=YYYY-MM`
+
+한 계좌의 거래 내역과 거래 후 잔액. `month` 생략 시 전체 기간. 보관된 계좌도 조회 가능. 없는 계좌 404, 잘못된 `month` 400.
+
+```json
+{ "history": { "account": { … }, "month": "2026-11", "openingBalanceKrw": 970000, "closingBalanceKrw": 1720000,
+  "inflowKrw": 1000000, "outflowKrw": 250000,
+  "rows": [{ "transaction": { … }, "deltaKrw": 1000000, "balanceAfterKrw": 1720000 }] } }
+```
+
+- `rows`는 최신순. `deltaKrw`는 이 계좌의 증감(+ 입금, − 출금), `balanceAfterKrw`는 거래 날짜순(`occurred_on`, 같은 날은 입력 순)으로 누적한 그 거래 직후 잔액.
+- `openingBalanceKrw`는 그 달 시작 전 잔액(전체 기간이면 0), `closingBalanceKrw`는 그 달 마지막 잔액.
+- `inflowKrw`/`outflowKrw`는 취소된 거래와 취소 기록을 빼고 계산하므로 `opening + inflow − outflow = closing`.
+
 ### `GET /api/transactions?limit=50&month=YYYY-MM&q=검색어&type=expense`
 
 최신 거래와 계좌 이동을 반환한다(날짜 내림차순). `limit` 기본 50, 최대 500. `month`는 그 달(`occurred_on`)만, `q`는 메모·항목 부분 일치(LIKE 와일드카드는 문자 그대로). `type`: `expense`(지출), `income`(수입), `other`(이체·선결제 충전·보충·초기 잔액). 취소 기록은 원거래와 같은 유형이라 같은 목록에 나오므로, `expense`/`income` 목록의 항목 합은 월별 리포트의 지출/수입과 일치한다. 잘못된 `month`/`type`은 400.

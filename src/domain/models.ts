@@ -90,6 +90,29 @@ export interface CategoryIncome {
   count: number;
 }
 
+export interface AccountHistoryRow {
+  transaction: Transaction;
+  /** This account's change in the transaction (+ in, − out). */
+  deltaKrw: number;
+  /** This account's balance right after the transaction, in date order. */
+  balanceAfterKrw: number;
+}
+
+/**
+ * One account's ledger, for all time (month = null) or a single month. Rows are newest first.
+ * Balances run in date order (occurred_on, then entry time). In/out totals leave out cancelled
+ * transactions and their reversals, which net to zero, so opening + in − out = closing.
+ */
+export interface AccountHistory {
+  account: Account;
+  month: string | null;
+  openingBalanceKrw: number;
+  closingBalanceKrw: number;
+  inflowKrw: number;
+  outflowKrw: number;
+  rows: AccountHistoryRow[];
+}
+
 /** Fields a correction may change; everything else (kind, accounts) comes from the original. */
 export interface TransactionAmendment {
   /** Amount; for a prepaid top-up this is the amount actually paid. */

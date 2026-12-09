@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import type { CategoryIncome, MonthlyReport, Transaction, TransactionType } from '@/domain/models';
 import { kstMonth } from '@/domain/money';
 import TransactionRow from './TransactionRow';
-import { jsonRequest, won } from './ui';
+import { jsonRequest, monthLabel, shiftMonth, won } from './ui';
 
 type Props = {
   busy: boolean;
@@ -14,13 +14,6 @@ type Props = {
   onAmend: (t: Transaction, changes: Record<string, unknown>) => Promise<boolean>;
 };
 
-function shiftMonth(month: string, delta: number): string {
-  const [y, m] = month.split('-').map(Number);
-  const d = new Date(Date.UTC(y, m - 1 + delta, 1));
-  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
-}
-
-const monthLabel = (month: string) => `${month.slice(0, 4)}년 ${Number(month.slice(5))}월`;
 const UNCATEGORISED = '미분류';
 const TYPE_FILTERS: Array<[TransactionType | 'all', string]> = [['all', '전체'], ['expense', '지출'], ['income', '수입'], ['other', '이체·기타']];
 

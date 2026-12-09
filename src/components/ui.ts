@@ -7,6 +7,14 @@ export const kindLabel: Record<TransactionKind, string> = {
   prepaid_topup: '할인 충전', replenishment_repayment: '계좌 보충',
 };
 
+/** 'YYYY-MM' moved by `delta` months. */
+export function shiftMonth(month: string, delta: number): string {
+  const [y, m] = month.split('-').map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + delta, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+export const monthLabel = (month: string) => `${month.slice(0, 4)}년 ${Number(month.slice(5))}월`;
 
 /** Amounts as entered, recovered from the user-account entries (system legs are not listed). */
 export function enteredAmounts(t: Transaction): { amount: number; face?: number } {

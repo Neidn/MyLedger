@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { Account, AccountType, Dashboard, Transaction } from '@/domain/models';
 import AmountInput from './AmountInput';
+import AccountHistoryView from './AccountHistoryView';
 import MonthlyView from './MonthlyView';
 import TransactionRow from './TransactionRow';
 import type { CategorizedKind } from '@/domain/categories';
@@ -11,10 +12,15 @@ import { jsonRequest, kindLabel, typeLabel, won } from './ui';
 
 type View = 'home' | 'add' | 'monthly' | 'accounts';
 const TABS: Array<[View, string]> = [['home', '홈'], ['add', '입력'], ['monthly', '월별 내역'], ['accounts', '계좌']];
-const viewFromHash = (hash: string): View => TABS.find(([id]) => id !== 'home' && `#${id}` === hash)?.[0] ?? 'home';
+/** '#accounts/<id>' opens that account's history inside the 계좌 tab. */
+const ACCOUNT_HASH = '#accounts/';
+const viewFromHash = (hash: string): View =>
+  hash.startsWith(ACCOUNT_HASH) ? 'accounts' : TABS.find(([id]) => id !== 'home' && `#${id}` === hash)?.[0] ?? 'home';
+const accountFromHash = (hash: string) => hash.startsWith(ACCOUNT_HASH) ? decodeURIComponent(hash.slice(ACCOUNT_HASH.length)) : '';
 
 export default function DashboardApp() {
   const [view, setView] = useState<View>('home');
+  const [historyAccountId, setHistoryAccountId] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
   const [usedCategories, setUsedCategories] = useState<Record<CategorizedKind, string[]>>({ income: [], expense: [] });
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
@@ -56,9 +62,12 @@ export default function DashboardApp() {
     load().catch((e: Error) => setError(e.message));
   }, [load]);
 
-  // The tab follows the URL hash (#add, #monthly, #accounts), so reload, back and bookmarks work.
+  // The tab follows the URL hash (#add, #monthly, #accounts, #accounts/<id>), so reload, back and bookmarks work.
   useEffect(() => {
-    const sync = () => setView(viewFromHash(window.location.hash));
+    const sync = () => {
+      setView(viewFromHash(window.location.hash));
+      setHistoryAccountId(accountFromHash(window.location.hash));
+    };
     sync();
     window.addEventListener('hashchange', sync);
     return () => window.removeEventListener('hashchange', sync);
@@ -66,6 +75,13 @@ export default function DashboardApp() {
   const showView = (next: View) => {
     window.location.hash = next === 'home' ? '' : next;
     setView(next);
+    setHistoryAccountId('');
+    window.scrollTo({ top: 0 });
+  };
+  const showAccountHistory = (id: string) => {
+    window.location.hash = `accounts/${encodeURIComponent(id)}`;
+    setView('accounts');
+    setHistoryAccountId(id);
     window.scrollTo({ top: 0 });
   };
 
@@ -288,7 +304,10 @@ export default function DashboardApp() {
       </section>
     </div>}
 
-    {view === 'accounts' && <div className="columns top">
+    {view === 'accounts' && historyAccountId &&
+      <AccountHistoryView accountId={historyAccountId} refreshKey={refreshKey} onBack={() => showView('accounts')} />}
+
+    {view === 'accounts' && !historyAccountId && <div className="columns top">
       <div>
         <section className="panel">
           <h2>계좌 잔액</h2>
@@ -305,6 +324,7 @@ export default function DashboardApp() {
                     <div className="list-name">{a.name}</div>
                     <div className="list-sub"><span className={`badge ${a.type === 'prepaid' || a.type === 'card' ? a.type : ''}`}>{typeLabel[a.type]}</span>{a.type === 'card' && a.balanceKrw < 0 && <> 결제 예정 {won(-a.balanceKrw)}</>}</div>
                     <div className="account-actions">
+                      <button className="btn small" type="button" onClick={() => showAccountHistory(a.id)}>내역</button>
                       <button className="btn small secondary" type="button" disabled={busy} onClick={() => { setEditingId(a.id); setEditName(a.name); }}>이름 변경</button>
                       <button className="btn small secondary" type="button" disabled={busy || !!archiveBlockedReason(a)} title={archiveBlockedReason(a) || '목록에서 숨기고 거래 등록을 막습니다'} onClick={() => setArchived(a, true)}>보관</button>
                       {a.deletable && <button className="btn small danger" type="button" disabled={busy} title="초기 잔액 외 거래가 없는 계좌만 삭제할 수 있습니다" onClick={() => deleteAccount(a)}>삭제</button>}
@@ -320,6 +340,7 @@ export default function DashboardApp() {
                 <div className="list-name">{a.name}</div>
                 <div className="list-sub"><span className="badge">{typeLabel[a.type]}</span> 보관됨 · 거래 기록은 유지됩니다</div>
                 <div className="account-actions">
+                  <button className="btn small secondary" type="button" onClick={() => showAccountHistory(a.id)}>내역</button>
                   <button className="btn small secondary" type="button" disabled={busy} onClick={() => setArchived(a, false)}>복원</button>
                   {a.deletable && <button className="btn small danger" type="button" disabled={busy} onClick={() => deleteAccount(a)}>삭제</button>}
                 </div>

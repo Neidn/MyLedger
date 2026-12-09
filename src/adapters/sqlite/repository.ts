@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { createPostings } from '@/domain/postings';
 import { existsSync } from 'node:fs';
 import type {
-  Account, AccountType, Dashboard, MonthlyReport, Replenishment, Transaction, TransactionAmendment, TransactionCommand, TransactionFilter,
+  Account, AccountHistory, AccountHistoryRow, AccountType, Dashboard, MonthlyReport, Replenishment, Transaction, TransactionAmendment, TransactionCommand, TransactionFilter,
 } from '@/domain/models';
 import { TRANSACTION_TYPE_KINDS } from '@/domain/models';
 import type { LedgerRepository } from '@/domain/ports';
@@ -247,6 +247,38 @@ export class SqliteLedgerRepository implements LedgerRepository {
       month, spendingKrw: totals.spending, incomeKrw: totals.income, netKrw: totals.income - totals.spending,
       categories: this.categoryTotals('SYS:expense', 1, from, to).map((c) => ({ category: c.category, spendingKrw: c.amount, count: c.count })),
       incomeCategories: this.categoryTotals('SYS:income', -1, from, to).map((c) => ({ category: c.category, amountKrw: c.amount, count: c.count })),
+    };
+  }
+
+  getAccountHistory(accountId: string, month?: string): AccountHistory {
+    const account = this.getAccount(accountId);
+    const [from, to] = month !== undefined ? this.monthBounds(month) : [null, null];
+    // Every transaction touching the account, oldest first, with this account's net change.
+    const rows = this.db.prepare(`SELECT ${TX_COLUMNS.split(',').map((c) => `t.${c}`).join(',')}, SUM(e.amount_krw) AS delta
+      FROM entries e JOIN transactions t ON t.id=e.transaction_id
+      WHERE e.account_id=?
+      GROUP BY t.id
+      ORDER BY t.occurred_on, t.created_at, t.id`).all(accountId) as Array<TxRow & { delta: number }>;
+
+    let balance = 0;
+    let opening = 0;
+    let inflow = 0;
+    let outflow = 0;
+    const inMonth: AccountHistoryRow[] = [];
+    for (const row of rows) {
+      if (to !== null && row.occurred_on >= to) break;
+      balance += row.delta;
+      if (from !== null && row.occurred_on < from) { opening = balance; continue; }
+      const transaction = this.mapTransaction(row);
+      // Cancelled originals and their reversals net to zero; keep them listed but out of the totals.
+      if (!transaction.reversesTransactionId && !transaction.reversedByTransactionId) {
+        if (row.delta > 0) inflow += row.delta; else outflow -= row.delta;
+      }
+      inMonth.push({ transaction, deltaKrw: row.delta, balanceAfterKrw: balance });
+    }
+    return {
+      account, month: month ?? null, openingBalanceKrw: opening, closingBalanceKrw: balance,
+      inflowKrw: inflow, outflowKrw: outflow, rows: inMonth.reverse(),
     };
   }
 

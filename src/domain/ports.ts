@@ -1,5 +1,5 @@
 import type {
-  Account, AccountType, Dashboard, MonthlyReport, Replenishment, Transaction, TransactionAmendment, TransactionCommand, TransactionFilter,
+  Account, AccountHistory, AccountType, Dashboard, MonthlyReport, Replenishment, Transaction, TransactionAmendment, TransactionCommand, TransactionFilter,
 } from './models';
 import type { CategorizedKind } from './categories';
 
@@ -16,6 +16,8 @@ export interface LedgerRepository {
   postTransaction(command: TransactionCommand, idempotencyKey?: string): Transaction;
   listTransactions(filter?: TransactionFilter): Transaction[];
   getMonthlyReport(month: string): MonthlyReport;
+  /** One account's transactions with running balance; whole history, or one 'YYYY-MM'. Archived accounts included. */
+  getAccountHistory(accountId: string, month?: string): AccountHistory;
   /** Categories in use, most used first — for input suggestions; optionally only income or spending. */
   listCategories(kind?: CategorizedKind): string[];
   /** Records a reversal (same kind, negated entries, original date). Returns the reversal. */
